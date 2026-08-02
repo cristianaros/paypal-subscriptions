@@ -6,9 +6,9 @@ generator client {
 }
 
 datasource db {
-  // LOCAL:      provider = "sqlite",  DATABASE_URL = "file:./prisma/dev.db"
-  // PRODUCCIÓN: provider = "postgresql", DATABASE_URL = "postgres://..."
-  provider = "postgresql"
+  // Desarrollo local: SQLite (no requiere instalar servidor de base de datos)
+  // Producción (Vercel/Neon/Supabase): cambiar provider a "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
