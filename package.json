@@ -1,0 +1,11 @@
+{
+  "name": "paypal-subscriptions",
+  "version": "1.0.0",
+  "description": "Minimal PayPal subscriptions API with webhooks and cloud plan IDs",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  }
+}
