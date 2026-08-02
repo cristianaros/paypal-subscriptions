@@ -1,0 +1,130 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  // LOCAL:      provider = "sqlite",  DATABASE_URL = "file:./prisma/dev.db"
+  // PRODUCCIÓN: provider = "postgresql", DATABASE_URL = "postgres://..."
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────
+// USUARIOS
+// ─────────────────────────────────────────────
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  subscriptions Subscription[]
+
+  @@map("users")
+}
+
+// ─────────────────────────────────────────────
+// PLANES DE SUSCRIPCIÓN
+// Equivalente a la tabla `plans` de Laravel
+// interval: "MONTH" | "YEAR"
+// ─────────────────────────────────────────────
+model Plan {
+  id              String   @id @default(uuid())
+  name            String
+  slug            String   @unique
+  description     String?
+  paypalProductId String?  @map("paypal_product_id")
+  paypalPlanId    String   @unique @map("paypal_plan_id")
+  price           Float
+  currency        String   @default("USD")
+  interval        String   @default("MONTH") // "MONTH" | "YEAR"
+  features        String?  // JSON serializado: '["Feature 1","Feature 2"]'
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  subscriptions Subscription[]
+
+  @@map("plans")
+}
+
+// ─────────────────────────────────────────────
+// SUSCRIPCIONES
+// Equivalente a la tabla `subscriptions` de Laravel
+// status: "APPROVAL_PENDING" | "APPROVED" | "ACTIVE" | "SUSPENDED" | "CANCELLED" | "EXPIRED"
+// ─────────────────────────────────────────────
+model Subscription {
+  id                   String    @id @default(uuid())
+  userId               String    @map("user_id")
+  planId               String?   @map("plan_id")
+  paypalSubscriptionId String    @unique @map("paypal_subscription_id")
+  status               String    @default("APPROVAL_PENDING")
+  subscriberEmail      String?   @map("subscriber_email")
+  subscriberName       String?   @map("subscriber_name")
+  currentPeriodStart   DateTime? @map("current_period_start")
+  currentPeriodEnd     DateTime? @map("current_period_end")
+  nextBillingTime      DateTime? @map("next_billing_time")
+  canceledAt           DateTime? @map("canceled_at")
+  cancellationReason   String?   @map("cancellation_reason")
+  rawPaypalData        String?   @map("raw_paypal_data") // JSON serializado
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+
+  user        User?        @relation(fields: [userId], references: [id])
+  plan        Plan?        @relation(fields: [planId], references: [id])
+  paymentLogs PaymentLog[]
+
+  @@index([userId])
+  @@index([paypalSubscriptionId])
+  @@index([status])
+  @@map("subscriptions")
+}
+
+// ─────────────────────────────────────────────
+// LOGS DE PAGOS Y RENOVACIONES
+// Equivalente a la tabla `payment_logs` de Laravel
+// Registra CADA cobro de PayPal (inicial + renovaciones automáticas)
+// status: "COMPLETED" | "PENDING" | "FAILED" | "REFUNDED"
+// ─────────────────────────────────────────────
+model PaymentLog {
+  id             String    @id @default(uuid())
+  subscriptionId String?   @map("subscription_id")
+  paypalSaleId   String?   @map("paypal_sale_id")
+  amount         Float
+  currency       String    @default("USD")
+  status         String    @default("COMPLETED")
+  eventType      String?   @map("event_type")
+  payload        String?   // JSON serializado del payload del Webhook
+  paidAt         DateTime? @map("paid_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([subscriptionId])
+  @@index([paypalSaleId])
+  @@map("payment_logs")
+}
+
+// ─────────────────────────────────────────────
+// WEBHOOKS RECIBIDOS DE PAYPAL (Auditoría)
+// Tabla para trazar todos los eventos entrantes de PayPal
+// ─────────────────────────────────────────────
+model WebhookEvent {
+  id            String    @id @default(uuid())
+  paypalEventId String?   @unique @map("paypal_event_id")
+  eventType     String    @map("event_type")
+  resourceType  String?   @map("resource_type")
+  summary       String?
+  payload       String    // JSON serializado del evento completo
+  verified      Boolean   @default(false)
+  processedAt   DateTime? @map("processed_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@index([eventType])
+  @@index([paypalEventId])
+  @@map("webhook_events")
+}
