@@ -12,6 +12,7 @@
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
+    "plans:create": "node scripts/create-plans.mjs",
     "webhook:register": "node scripts/ngrok-webhook.mjs",
     "vercel:env": "node scripts/vercel-env.mjs",
     "deploy": "vercel --prod"
